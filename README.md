@@ -42,19 +42,31 @@ Production mode routes student, faculty, subject, class, attendance, dashboard, 
 
 Do not use the face registration or recognition features with real biometric data: both production endpoints return an explicit unavailable response until secure capture, consent, encryption, and verified matching are implemented. The MySQL deployment requires an external persistent MySQL provider; the Render Node service itself is not a MySQL database.
 
-## Render deployment
+## Render + Railway MySQL deployment (from GitHub)
 
-This repo includes a `render.yaml` template for a Node web service. Once the production API migration is complete:
+This repo includes a `render.yaml` Blueprint template configured for a Render Node web service connected to a Railway MySQL database:
 
-- Create a persistent MySQL database with a provider that allows connections from Render.
-- Run `database/schema.sql` against the provider-created database (do not create a second database from the script).
-- Push the project to GitHub and create a Render Web Service from the repository.
-- Let Render use the included `render.yaml`; provide the database connection values in Render's environment settings.
-- Generate a unique `JWT_SECRET` in Render. Do not commit `.env` or paste secret values into chat.
-- Run `npm run seed:admin` once from a secure environment that can reach the database, with `ADMIN_EMAIL` and `ADMIN_PASSWORD` supplied through private environment variables.
-- Verify the live service and database-backed behavior before using real attendance records.
+1. **Create a MySQL database on Railway**
+   - In Railway, create a new project and add a **MySQL** database service.
+   - Open the MySQL service's **Variables** tab and copy `MYSQL_PUBLIC_URL` (looks like `mysql://root:...@...proxy.rlwy.net:PORT/railway`).
+2. **Push this repository to GitHub**
+   - Commit and push your changes to your GitHub repository (`main` branch).
+3. **Deploy the Web Service on Render**
+   - In Render, click **New +** -> **Blueprint** (or **Web Service**) and connect your GitHub repository.
+   - Render detects `render.yaml` (`NODE_ENV=production`, `DEMO_MODE=false`, `AUTO_INIT_DB=true`, `healthCheckPath: /api/health`, auto-generated `JWT_SECRET`).
+   - When prompted for `DATABASE_URL`, paste Railway's `MYSQL_PUBLIC_URL` (or set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` manually). Leave `DB_SSL=false` unless your MySQL host requires TLS (`DB_SSL=true`).
+   - Deploy. On first startup with `AUTO_INIT_DB=true`, the server runs `database/schema.sql` automatically if the database has no tables yet.
+4. **Seed the first Admin account**
+   - Run the schema check (optional if `AUTO_INIT_DB=true` already ran) and seed the admin account once from your machine against Railway's `MYSQL_PUBLIC_URL` using private environment variables:
+     - `DATABASE_URL=<Railway MYSQL_PUBLIC_URL>`
+     - `ADMIN_NAME="Pavan Mali"` (or your admin name)
+     - `ADMIN_EMAIL` (optional) and `ADMIN_PASSWORD` (12+ characters)
+     - Run `npm run db:init` (safe to re-run; skips if already initialized) and `npm run seed:admin`.
+5. **Verify production**
+   - Open `https://<your-render-app>.onrender.com/api/health` and confirm `{"ok":true,"mode":"mysql","database":"connected"}`.
+   - Sign in on the website with your seeded admin account and verify creating/reading records.
 
-The Render template currently uses the free web-service plan, which may spin down when idle. Treat it as a preview only; check current Render pricing and choose an always-on plan before relying on it for attendance operations. Never use demo mode for a real institute rollout.
+The Render template uses the free web-service plan by default, which spins down when idle. Treat it as a preview/production check; upgrade to an always-on Render plan before relying on it for live attendance operations. Never use demo mode (`DEMO_MODE=true`) for a real institute rollout.
 
 ## Demo accounts
 

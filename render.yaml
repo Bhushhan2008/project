@@ -6,26 +6,22 @@ services:
     region: oregon
     buildCommand: npm ci
     startCommand: npm start
-    healthCheckPath: /
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: DEMO_MODE
         value: false
+      - key: AUTO_INIT_DB
+        value: true
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN
         value: 24h
       - key: ATTENDANCE_THRESHOLD
         value: 75
-      - key: DB_HOST
+      - key: DATABASE_URL
         sync: false
-      - key: DB_PORT
-        sync: false
-      - key: DB_NAME
-        sync: false
-      - key: DB_USER
-        sync: false
-      - key: DB_PASSWORD
-        sync: false
+      - key: DB_SSL
+        value: false
     autoDeploy: true

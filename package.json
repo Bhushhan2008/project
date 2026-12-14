@@ -8,10 +8,15 @@
     "node": ">=18"
   },
   "scripts": {
-    "start": "node backend/server.js",
-    "dev": "node --watch backend/server.js",
-    "test": "node --test backend/*.test.js",
-    "check": "node --check backend/server.js && node --check backend/mysql-api.js && node --check backend/seed-admin.js && node --check backend/seed-second-admin.js && node --check public/app.js",
+    "start": "python backend_py/main.py",
+    "dev": "python -m uvicorn main:app --app-dir backend_py --host 0.0.0.0 --port 3000 --reload",
+    "start:node": "node backend/server.js",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "test": "python -m pytest backend_py/test_api.py",
+    "test:node": "node --test backend/*.test.js",
+    "check": "node --check backend/server.js && node --check backend/mysql-api.js && node --check backend/db-config.js && node --check backend/init-db.js && node --check backend/seed-admin.js && node --check backend/seed-second-admin.js",
+    "db:init": "node backend/init-db.js",
     "seed:admin": "node backend/seed-admin.js",
     "seed:second-admin": "node backend/seed-second-admin.js"
   },

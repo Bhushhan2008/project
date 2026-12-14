@@ -1,6 +1,6 @@
 require('dotenv').config();
-const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
+const { createDbPool } = require('./db-config');
 
 const pavanAccount = { name: 'Pavan Mali', email: 'pavan.mali@college' };
 const bhushanAccount = { name: 'Bhushan Chaudhari', email: 'bhushan.chaudhari@college' };
@@ -67,21 +67,10 @@ async function seedSecondAdmin(pool, { pavanPassword, bhushanPassword }) {
 }
 
 async function main() {
-  const required = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'PAVAN_ADMIN_PASSWORD', 'BHUSHAN_ADMIN_PASSWORD'];
+  const required = ['PAVAN_ADMIN_PASSWORD', 'BHUSHAN_ADMIN_PASSWORD'];
   const missing = required.filter(key => !process.env[key]);
   if (missing.length) throw new Error(`Missing required environment variables: ${missing.join(', ')}.`);
-  const port = Number(process.env.DB_PORT);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('DB_PORT must be a valid TCP port.');
-  const pool = mysql.createPool({
-    host: process.env.DB_HOST,
-    port,
-    database: process.env.DB_NAME,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    waitForConnections: true,
-    connectionLimit: 2,
-    queueLimit: 0
-  });
+  const pool = createDbPool(process.env, { connectionLimit: 2 });
   try {
     const outcome = await seedSecondAdmin(pool, {
       pavanPassword: process.env.PAVAN_ADMIN_PASSWORD,

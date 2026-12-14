@@ -1,38 +1,19 @@
 require('dotenv').config();
-const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
+const { createDbPool } = require('./db-config');
 
 async function ensureAdmin() {
-  const required = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'ADMIN_PASSWORD'];
-  const missing = required.filter(key => !process.env[key]);
-  if (missing.length) {
-    throw new Error(`Missing required environment variables: ${missing.join(', ')}.`);
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminPassword) {
+    throw new Error('Missing required environment variable: ADMIN_PASSWORD.');
   }
 
-  const host = process.env.DB_HOST;
-  const port = Number(process.env.DB_PORT);
-  const database = process.env.DB_NAME;
-  const user = process.env.DB_USER;
-  const password = process.env.DB_PASSWORD;
   const configuredEmail = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-  const adminPassword = process.env.ADMIN_PASSWORD;
   const adminName = process.env.ADMIN_NAME || 'Platform Administrator';
 
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('DB_PORT must be a valid TCP port.');
-  }
   if (adminPassword.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters.');
 
-  const pool = mysql.createPool({
-    host,
-    port,
-    user,
-    password,
-    database,
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
-  });
+  const pool = createDbPool(process.env);
 
   try {
     const [adminRole] = await pool.query('SELECT id FROM roles WHERE code = ?', ['admin']);

@@ -5,24 +5,20 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const cors = require('cors');
 const helmet = require('helmet');
-const mysql = require('mysql2/promise');
 const fs = require('fs');
+const { createDbPool, resolveDbConfig } = require('./db-config');
+const { initDb } = require('./init-db');
 const { mysqlApi } = require('./mysql-api');
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 const demo = process.env.DEMO_MODE !== 'false';
 const JWT_SECRET = process.env.JWT_SECRET || (demo ? require('crypto').randomBytes(32).toString('hex') : '');
 if (!JWT_SECRET) throw new Error('JWT_SECRET must be configured when DEMO_MODE=false.');
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
 const threshold = Number(process.env.ATTENDANCE_THRESHOLD || 75);
-if (!demo) {
-  const required = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
-  const missing = required.filter(key => !process.env[key]);
-  if (missing.length) throw new Error(`Missing required MySQL environment variables: ${missing.join(', ')}.`);
-  const dbPort = Number(process.env.DB_PORT);
-  if (!Number.isInteger(dbPort) || dbPort < 1 || dbPort > 65535) throw new Error('DB_PORT must be a valid TCP port.');
-}
+if (!demo) resolveDbConfig(process.env);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
@@ -60,7 +56,7 @@ const memory = {
   nextSubjectId: 4
 };
 let pool;
-if (!demo) pool = mysql.createPool({ host: process.env.DB_HOST, port: Number(process.env.DB_PORT), database: process.env.DB_NAME, user: process.env.DB_USER, password: process.env.DB_PASSWORD, connectionLimit: 10 });
+if (!demo) pool = createDbPool(process.env);
 if (demo && fs.existsSync(demoDbFile)) Object.assign(memory, JSON.parse(fs.readFileSync(demoDbFile, 'utf8')));
 if (demo) {
   for (const [index, key] of ['DEMO_ADMIN_PASSWORD', 'DEMO_FACULTY_PASSWORD', 'DEMO_STUDENT_PASSWORD'].entries()) {
@@ -119,6 +115,16 @@ app.post('/api/auth/login', async (req, res) => {
   } catch (error) {
     console.error('Login request failed:', error.message);
     res.status(500).json({ error: 'Sign-in is temporarily unavailable.' });
+  }
+});
+app.get('/api/health', async (_req, res) => {
+  if (demo) return res.json({ ok: true, mode: 'demo' });
+  try {
+    await pool.query('SELECT 1');
+    return res.json({ ok: true, mode: 'mysql', database: 'connected' });
+  } catch (error) {
+    console.error('Health check failed:', error.message);
+    return res.status(503).json({ ok: false, mode: 'mysql', error: 'Database unavailable' });
   }
 });
 if (!demo) app.use('/api', mysqlApi({ pool, auth, roles, attendanceThreshold: threshold }));
@@ -207,7 +213,10 @@ app.all('/api/*', auth, roles('admin', 'faculty'), (req, res) => res.status(404)
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 async function startServer() {
   if (demo) await prepareDemoUsers();
-  if (!demo) await pool.query('SELECT 1');
+  if (!demo) {
+    await pool.query('SELECT 1');
+    if (process.env.AUTO_INIT_DB === 'true') await initDb(pool);
+  }
   app.listen(PORT, () => console.log(`GP Valsad running at http://localhost:${PORT} (${demo ? 'demo mode' : 'MySQL mode'})`));
 }
 startServer().catch(error => {
