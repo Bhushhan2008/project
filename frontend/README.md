@@ -1,0 +1,1 @@
+The production frontend is currently served from `public/` so Express can host the complete demo with one command. This folder is reserved for a future bundled frontend build if the institute moves to a separate frontend deployment.
